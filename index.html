@@ -380,7 +380,7 @@
       <h2>Main Menu</h2>
       <input type="text" id="player-name" placeholder="Your name" maxlength="20" />
       <button class="btn" onclick="showScreen('difficulty-screen')">🖥️ vs Computer</button>
-      <button class="btn light" onclick="startGame('2p')">👥 2 Player Mode</button>
+      <button class="btn light" onclick="showScreen('two-player-screen')">👥 2 Player Mode</button>
       <button class="btn dark" onclick="showLeaderboard()">🏆 Leaderboard</button>
     </div>
   </div>
@@ -392,6 +392,25 @@
       <button class="btn" onclick="startGame('easy')">Easy</button>
       <button class="btn light" onclick="startGame('medium')">Medium</button>
       <button class="btn dark" onclick="startGame('hard')">Hard</button>
+      <button class="btn dark" onclick="showScreen('menu-screen')">← Back</button>
+    </div>
+  </div>
+
+  <!-- 2 Player name entry -->
+  <div id="two-player-screen" class="screen">
+    <div class="menu">
+      <h2>2 Player Mode</h2>
+      <label style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+        <div class="disc-mini black"></div>
+        <span style="font-weight:600;">Player 1 (Black)</span>
+      </label>
+      <input type="text" id="p1-name" placeholder="Player 1 name" maxlength="20" />
+      <label style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+        <div class="disc-mini white"></div>
+        <span style="font-weight:600;">Player 2 (White)</span>
+      </label>
+      <input type="text" id="p2-name" placeholder="Player 2 name" maxlength="20" />
+      <button class="btn" onclick="startTwoPlayerGame()">Start Game</button>
       <button class="btn dark" onclick="showScreen('menu-screen')">← Back</button>
     </div>
   </div>
@@ -466,6 +485,7 @@ const WEIGHTS = [
 ];
 
 let board, currentPlayer, mode, playerName, gameOver, aiThinking;
+let p1Name = 'Player 1', p2Name = 'Player 2';
 let prevBoard = null;
 let lastMove = null;
 
@@ -662,8 +682,8 @@ function render() {
     banner.textContent = 'Game Over';
   } else {
     const name = currentPlayer === BLACK
-      ? (mode === '2p' ? 'Player 1 (Black)' : `${playerName || 'You'} (Black)`)
-      : (mode === '2p' ? 'Player 2 (White)' : 'Computer (White)');
+      ? (mode === '2p' ? `${p1Name} (Black)` : `${playerName || 'You'} (Black)`)
+      : (mode === '2p' ? `${p2Name} (White)` : 'Computer (White)');
     banner.textContent = aiThinking ? `${name} thinking…` : `${name}'s turn`;
   }
 }
@@ -713,19 +733,35 @@ function endGame() {
   const { black, white } = countPieces(board);
   let title, msg, won = false;
   if (black > white) {
-    title = mode === '2p' ? '🎉 Black Wins!' : '🏆 You Win!';
-    msg = mode === '2p' ? 'Black takes the board' : `Great job, ${playerName || 'Player'}!`;
+    if (mode === '2p') {
+      title = `🎉 ${p1Name} Wins!`;
+      msg = 'Black takes the board';
+      saveScore(p1Name, '2p', 'win', black, white);
+    } else {
+      title = '🏆 You Win!';
+      msg = `Great job, ${playerName || 'Player'}!`;
+      saveScore(playerName || 'Player', mode, 'win', black, white);
+    }
     won = true;
-    if (mode !== '2p') saveScore(playerName || 'Player', mode, 'win', black, white);
   } else if (white > black) {
-    title = mode === '2p' ? '🎉 White Wins!' : '💀 Computer Wins';
-    msg = mode === '2p' ? 'White takes the board' : 'Better luck next time!';
-    won = mode === '2p';
-    if (mode !== '2p') saveScore(playerName || 'Player', mode, 'loss', black, white);
+    if (mode === '2p') {
+      title = `🎉 ${p2Name} Wins!`;
+      msg = 'White takes the board';
+      saveScore(p2Name, '2p', 'win', white, black);
+      won = true;
+    } else {
+      title = '💀 Computer Wins';
+      msg = 'Better luck next time!';
+      saveScore(playerName || 'Player', mode, 'loss', black, white);
+    }
   } else {
     title = '🤝 It\'s a Tie!';
     msg = 'A perfectly balanced board.';
-    if (mode !== '2p') saveScore(playerName || 'Player', mode, 'draw', black, white);
+    if (mode === '2p') {
+      saveScore(`${p1Name} & ${p2Name}`, '2p', 'draw', black, white);
+    } else {
+      saveScore(playerName || 'Player', mode, 'draw', black, white);
+    }
   }
   document.getElementById('end-title').textContent = title;
   document.getElementById('end-message').textContent = msg;
@@ -743,6 +779,14 @@ function endGame() {
   document.getElementById('end-modal').classList.add('active');
 }
 
+function startTwoPlayerGame() {
+  const v1 = document.getElementById('p1-name').value.trim();
+  const v2 = document.getElementById('p2-name').value.trim();
+  p1Name = v1 || 'Player 1';
+  p2Name = v2 || 'Player 2';
+  startGame('2p');
+}
+
 function startGame(selectedMode) {
   mode = selectedMode;
   playerName = document.getElementById('player-name').value.trim();
@@ -753,8 +797,8 @@ function startGame(selectedMode) {
   prevBoard = null;
   lastMove = null;
 
-  document.getElementById('black-name').textContent = mode === '2p' ? 'P1' : (playerName || 'You');
-  document.getElementById('white-name').textContent = mode === '2p' ? 'P2' : 'CPU';
+  document.getElementById('black-name').textContent = mode === '2p' ? p1Name : (playerName || 'You');
+  document.getElementById('white-name').textContent = mode === '2p' ? p2Name : 'CPU';
 
   showScreen('game-screen');
   document.getElementById('end-modal').classList.remove('active');
